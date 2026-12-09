@@ -31,7 +31,7 @@
       <a href="#dates">Dates</a>
       <a href="#contact">Contact</a>
     </nav>
-    <a class="btn btn-gold btn-small" href="mailto:contact@formationsahos.fr?subject=Inscription%20-%20formation%20apn%C3%A9e%20du%20sommeil">S'inscrire</a>
+    <a class="btn btn-gold btn-small" href="mailto:contact@formationsahos.fr?subject=Inscription%20-%20formation%20apn%C3%A9e%20du%20sommeil" data-open-form="inscription">S'inscrire</a>
   </div>
 </header>
 
@@ -44,7 +44,7 @@
     <p class="lead">Diagnostiquer et suivre le SAHOS de l'adulte : polygraphie, PPC et orthèse d'avancée mandibulaire. 44&nbsp;heures de formation, avec des sessions en présentiel.</p>
     <div class="cta">
       <a class="btn btn-gold" href="#dates">Voir les dates</a>
-      <a class="btn btn-ghost" href="mailto:contact@formationsahos.fr?subject=Inscription%20-%20formation%20apn%C3%A9e%20du%20sommeil">S'inscrire</a>
+      <a class="btn btn-ghost" href="mailto:contact@formationsahos.fr?subject=Inscription%20-%20formation%20apn%C3%A9e%20du%20sommeil" data-open-form="inscription">S'inscrire</a>
     </div>
     <ul class="facts">
       <li><strong>44&nbsp;h</strong><span>de formation initiale</span></li>
@@ -92,7 +92,7 @@
         <p class="date">12 mars 2027</p>
         <p class="where">Ville, lieu</p>
         <p class="hours">9 h 00 - 17 h 00</p>
-        <a class="btn btn-navy btn-small" href="mailto:contact@formationsahos.fr?subject=Inscription%20-%20formation%20apn%C3%A9e%20du%20sommeil">Réserver</a>
+        <a class="btn btn-navy btn-small" href="mailto:contact@formationsahos.fr?subject=Inscription%20-%20formation%20apn%C3%A9e%20du%20sommeil" data-open-form="inscription">Réserver</a>
       </article>
     -->
   </div>
@@ -124,7 +124,7 @@
 
     <div id="cf-form-wrap">
       <h2 id="contact-title">Nous écrire</h2>
-      <p class="small">Une question, ou la prochaine date de session : nous vous répondons rapidement.</p>
+      <p id="cf-intro" class="small">Une question, ou la prochaine date de session : un conseiller va vous contacter pour voir les disponibilités.</p>
       <form id="contact-form">
         <div class="field">
           <label for="cf-name">Nom et prénom</label>
@@ -139,7 +139,7 @@
           <input id="cf-phone" name="phone" type="tel" autocomplete="tel">
         </div>
         <div class="field">
-          <label for="cf-message">Message</label>
+          <label for="cf-message">Message <span class="opt" id="cf-msg-opt" hidden>(facultatif)</span></label>
           <textarea id="cf-message" name="message" rows="4" required></textarea>
         </div>
         <div class="hp" aria-hidden="true">
@@ -156,7 +156,7 @@
 
     <div id="cf-done" class="done" hidden>
       <h2>Merci&nbsp;!</h2>
-      <p id="cf-done-text">Votre message est envoyé. Nous vous répondons rapidement.</p>
+      <p id="cf-done-text">Votre message est envoyé. Un conseiller va vous contacter pour voir les disponibilités.</p>
       <button type="button" class="btn btn-navy btn-small" data-close>Fermer</button>
     </div>
   </div>
@@ -180,7 +180,41 @@ window.NV_FORM = { endpoint: '', extra: {} };
   var doneText = document.getElementById('cf-done-text');
   var status = document.getElementById('cf-status');
   var submit = form.querySelector('[type=submit]');
+  var title = document.getElementById('contact-title');
+  var intro = document.getElementById('cf-intro');
+  var msgField = document.getElementById('cf-message');
+  var msgOpt = document.getElementById('cf-msg-opt');
 
+  /* Deux usages du même formulaire : « Nous écrire » (question) et « S'inscrire » (inscription). */
+  var MODES = {
+    contact: {
+      title: 'Nous écrire',
+      intro: 'Une question, ou la prochaine date de session : un conseiller va vous contacter pour voir les disponibilités.',
+      subject: 'Message depuis le site Nova Learning',
+      messageRequired: true,
+      defaultMessage: '',
+      sent: 'Votre message est envoyé. Un conseiller va vous contacter pour voir les disponibilités.',
+      viaMail: 'Votre messagerie va s’ouvrir avec votre message : il ne reste qu’à l’envoyer. Un conseiller vous contactera ensuite pour voir les disponibilités.'
+    },
+    inscription: {
+      title: 'S’inscrire',
+      intro: 'Laissez-nous vos coordonnées : un conseiller va vous contacter pour voir les disponibilités.',
+      subject: 'Inscription - formation apnée du sommeil',
+      messageRequired: false,
+      defaultMessage: 'Demande d’inscription à la formation apnée du sommeil.',
+      sent: 'Votre demande est envoyée. Un conseiller va vous contacter pour voir les disponibilités.',
+      viaMail: 'Votre messagerie va s’ouvrir avec votre demande : il ne reste qu’à l’envoyer. Un conseiller vous contactera ensuite pour voir les disponibilités.'
+    }
+  };
+  var mode = MODES.contact;
+
+  function setMode(name) {
+    mode = MODES[name] || MODES.contact;
+    title.textContent = mode.title;
+    intro.textContent = mode.intro;
+    msgField.required = mode.messageRequired;
+    msgOpt.hidden = mode.messageRequired;
+  }
   function reset() {
     form.reset();
     status.textContent = '';
@@ -199,6 +233,7 @@ window.NV_FORM = { endpoint: '', extra: {} };
     a.addEventListener('click', function (e) {
       e.preventDefault();
       reset();
+      setMode(a.getAttribute('data-open-form'));
       dlg.showModal();
       document.getElementById('cf-name').focus();
     });
@@ -210,21 +245,21 @@ window.NV_FORM = { endpoint: '', extra: {} };
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    if (form.elements.website.value) { showDone('Votre message est envoyé. Nous vous répondons rapidement.'); return; } /* anti-spam */
+    if (form.elements.website.value) { showDone(mode.sent); return; } /* anti-spam */
 
     var data = {
       name: form.elements.name.value.trim(),
       email: form.elements.email.value.trim(),
       phone: form.elements.phone.value.trim(),
-      message: form.elements.message.value.trim(),
-      subject: 'Message depuis le site Nova Learning'
+      message: form.elements.message.value.trim() || mode.defaultMessage,
+      subject: mode.subject
     };
     var cfg = window.NV_FORM || {};
 
     if (!cfg.endpoint) {
       var body = data.message + '\n\n' + data.name + '\n' + data.email + (data.phone ? '\n' + data.phone : '');
       window.location.href = 'mailto:' + MAIL + '?subject=' + encodeURIComponent(data.subject) + '&body=' + encodeURIComponent(body);
-      showDone('Votre messagerie va s’ouvrir avec votre message : il ne reste qu’à l’envoyer.');
+      showDone(mode.viaMail);
       return;
     }
 
@@ -238,7 +273,7 @@ window.NV_FORM = { endpoint: '', extra: {} };
       body: JSON.stringify(data)
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
-        if (r.ok && j.success !== false && j.success !== 'false') { showDone('Votre message est envoyé. Nous vous répondons rapidement.'); }
+        if (r.ok && j.success !== false && j.success !== 'false') { showDone(mode.sent); }
         else { throw new Error('envoi'); }
       });
     }).catch(function () {
