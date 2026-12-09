@@ -83,7 +83,7 @@
     <div class="next-date">
       <p class="next-title">Prochainement, nouvelle date disponible</p>
       <p>Pour connaître la prochaine date, écrivez-nous ou appelez-nous.</p>
-      <a class="btn btn-navy btn-small" href="mailto:contact@formationsahos.fr?subject=Prochaine%20session%20-%20formation%20apn%C3%A9e%20du%20sommeil">Nous écrire</a>
+      <a class="btn btn-navy btn-small" href="mailto:contact@formationsahos.fr?subject=Prochaine%20session%20-%20formation%20apn%C3%A9e%20du%20sommeil" data-open-form>Nous écrire</a>
     </div>
     <!--
       Quand une date est fixée, remplacer le bloc ci-dessus par une ou plusieurs cartes de ce modèle,
@@ -117,6 +117,138 @@
     <div><a href="mentions-legales.html">Mentions légales</a></div>
   </div>
 </footer>
+
+<dialog id="contact-dialog" class="dialog" aria-labelledby="contact-title">
+  <div class="dialog-body">
+    <button type="button" class="dialog-x" data-close aria-label="Fermer">&times;</button>
+
+    <div id="cf-form-wrap">
+      <h2 id="contact-title">Nous écrire</h2>
+      <p class="small">Une question, ou la prochaine date de session : nous vous répondons rapidement.</p>
+      <form id="contact-form">
+        <div class="field">
+          <label for="cf-name">Nom et prénom</label>
+          <input id="cf-name" name="name" type="text" autocomplete="name" required>
+        </div>
+        <div class="field">
+          <label for="cf-email">E-mail</label>
+          <input id="cf-email" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="cf-phone">Téléphone <span class="opt">(facultatif)</span></label>
+          <input id="cf-phone" name="phone" type="tel" autocomplete="tel">
+        </div>
+        <div class="field">
+          <label for="cf-message">Message</label>
+          <textarea id="cf-message" name="message" rows="4" required></textarea>
+        </div>
+        <div class="hp" aria-hidden="true">
+          <label>Ne pas remplir ce champ <input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+        </div>
+        <p class="small legal">Ces informations servent uniquement à répondre à votre demande. <a href="mentions-legales.html#donnees">En savoir plus</a></p>
+        <p id="cf-status" class="status" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button type="submit" class="btn btn-navy">Envoyer</button>
+          <button type="button" class="btn btn-plain" data-close>Annuler</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="cf-done" class="done" hidden>
+      <h2>Merci&nbsp;!</h2>
+      <p id="cf-done-text">Votre message est envoyé. Nous vous répondons rapidement.</p>
+      <button type="button" class="btn btn-navy btn-small" data-close>Fermer</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+/* Formulaire de contact. Tant que "endpoint" est vide, l'envoi ouvre la messagerie du visiteur.
+   Pour envoyer sans messagerie : renseigner l'adresse du service d'envoi de formulaires
+   (et ses champs éventuels dans "extra"). */
+window.NV_FORM = { endpoint: '', extra: {} };
+
+(function () {
+  var MAIL = 'contact@formationsahos.fr';
+  var PHONE = '01 89 48 04 54';
+  var dlg = document.getElementById('contact-dialog');
+  if (!dlg || typeof dlg.showModal !== 'function') return; /* sinon le lien mailto reste actif */
+
+  var form = document.getElementById('contact-form');
+  var wrap = document.getElementById('cf-form-wrap');
+  var done = document.getElementById('cf-done');
+  var doneText = document.getElementById('cf-done-text');
+  var status = document.getElementById('cf-status');
+  var submit = form.querySelector('[type=submit]');
+
+  function reset() {
+    form.reset();
+    status.textContent = '';
+    status.className = 'status';
+    submit.disabled = false;
+    wrap.hidden = false;
+    done.hidden = true;
+  }
+  function showDone(text) {
+    doneText.textContent = text;
+    wrap.hidden = true;
+    done.hidden = false;
+  }
+
+  document.querySelectorAll('[data-open-form]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      reset();
+      dlg.showModal();
+      document.getElementById('cf-name').focus();
+    });
+  });
+  dlg.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () { dlg.close(); });
+  });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); /* clic sur le fond */
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (form.elements.website.value) { showDone('Votre message est envoyé. Nous vous répondons rapidement.'); return; } /* anti-spam */
+
+    var data = {
+      name: form.elements.name.value.trim(),
+      email: form.elements.email.value.trim(),
+      phone: form.elements.phone.value.trim(),
+      message: form.elements.message.value.trim(),
+      subject: 'Message depuis le site Nova Learning'
+    };
+    var cfg = window.NV_FORM || {};
+
+    if (!cfg.endpoint) {
+      var body = data.message + '\n\n' + data.name + '\n' + data.email + (data.phone ? '\n' + data.phone : '');
+      window.location.href = 'mailto:' + MAIL + '?subject=' + encodeURIComponent(data.subject) + '&body=' + encodeURIComponent(body);
+      showDone('Votre messagerie va s’ouvrir avec votre message : il ne reste qu’à l’envoyer.');
+      return;
+    }
+
+    Object.keys(cfg.extra || {}).forEach(function (k) { data[k] = cfg.extra[k]; });
+    submit.disabled = true;
+    status.className = 'status';
+    status.textContent = 'Envoi en cours…';
+    fetch(cfg.endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(data)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.ok && j.success !== false && j.success !== 'false') { showDone('Votre message est envoyé. Nous vous répondons rapidement.'); }
+        else { throw new Error('envoi'); }
+      });
+    }).catch(function () {
+      submit.disabled = false;
+      status.className = 'status error';
+      status.textContent = 'L’envoi a échoué. Écrivez-nous à ' + MAIL + ' ou appelez le ' + PHONE + '.';
+    });
+  });
+})();
+</script>
 
 </body>
 </html>
